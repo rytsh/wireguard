@@ -1,0 +1,341 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: turna-config
+  namespace: wireguard
+data:
+  turna.yaml: |
+    server:
+      entrypoints:
+        web:
+          address: ":8080"
+      http:
+        middlewares:
+          hello:
+            hello:
+              message: "hello from kubernetes"
+        routers:
+          hello:
+            entrypoints:
+              - web
+            path: /*
+            middlewares:
+              - hello
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: wireguard
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - name: POSTGRES_USER
+              value: testuser
+            - name: POSTGRES_PASSWORD
+              value: testpass
+            - name: POSTGRES_DB
+              value: testdb
+          ports:
+            - containerPort: 5432
+              name: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: wireguard
+  labels:
+    app: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+      name: postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: http
+  namespace: wireguard
+  labels:
+    app: http
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: http
+  template:
+    metadata:
+      labels:
+        app: http
+    spec:
+      containers:
+        - name: turna
+          image: turna:test
+          ports:
+            - containerPort: 8080
+              name: http
+          volumeMounts:
+            - name: turna-config
+              mountPath: /turna.yaml
+              subPath: turna.yaml
+              readOnly: true
+      volumes:
+        - name: turna-config
+          configMap:
+            name: turna-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: http
+  namespace: wireguard
+  labels:
+    app: http
+spec:
+  selector:
+    app: http
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: terminal
+  namespace: wireguard
+  labels:
+    app: terminal
+spec:
+  containers:
+    - name: terminal
+      image: alpine:3.23.3
+      command:
+        - /bin/sh
+        - -c
+        - "apk add --no-cache curl postgresql16-client bash > /dev/null 2>&1 && sleep infinity"
+---
+# http2 - second HTTP test service
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: turna2-config
+  namespace: wireguard
+data:
+  turna.yaml: |
+    server:
+      entrypoints:
+        web:
+          address: ":8080"
+      http:
+        middlewares:
+          hello:
+            hello:
+              message: "hello from kubernetes http2"
+        routers:
+          hello:
+            entrypoints:
+              - web
+            path: /*
+            middlewares:
+              - hello
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: http2
+  namespace: wireguard
+  labels:
+    app: http2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: http2
+  template:
+    metadata:
+      labels:
+        app: http2
+    spec:
+      containers:
+        - name: turna
+          image: turna:test
+          ports:
+            - containerPort: 8080
+              name: http
+          volumeMounts:
+            - name: turna2-config
+              mountPath: /turna.yaml
+              subPath: turna.yaml
+              readOnly: true
+      volumes:
+        - name: turna2-config
+          configMap:
+            name: turna2-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: http2
+  namespace: wireguard
+  labels:
+    app: http2
+spec:
+  selector:
+    app: http2
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http
+---
+# http3 - third HTTP test service (different port approach)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: turna3-config
+  namespace: wireguard
+data:
+  turna.yaml: |
+    server:
+      entrypoints:
+        web:
+          address: ":8080"
+      http:
+        middlewares:
+          hello:
+            hello:
+              message: "hello from kubernetes http3"
+        routers:
+          hello:
+            entrypoints:
+              - web
+            path: /*
+            middlewares:
+              - hello
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: http3
+  namespace: wireguard
+  labels:
+    app: http3
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: http3
+  template:
+    metadata:
+      labels:
+        app: http3
+    spec:
+      containers:
+        - name: turna
+          image: turna:test
+          ports:
+            - containerPort: 8080
+              name: http
+          volumeMounts:
+            - name: turna3-config
+              mountPath: /turna.yaml
+              subPath: turna.yaml
+              readOnly: true
+      volumes:
+        - name: turna3-config
+          configMap:
+            name: turna3-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: http3
+  namespace: wireguard
+  labels:
+    app: http3
+spec:
+  selector:
+    app: http3
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http
+---
+# Map Swarm service names to the WireGuard pod.
+# The WG pod has DNAT rules that forward these ports through the tunnel
+# to the corresponding Swarm services.
+#
+# Usage from K8s pod:
+#   curl http://http-swarm:8080
+#   psql -h postgres-swarm -U testuser -d testdb
+apiVersion: v1
+kind: Service
+metadata:
+  name: http-swarm
+  namespace: wireguard
+spec:
+  selector:
+    app: wireguard
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-swarm
+  namespace: wireguard
+spec:
+  selector:
+    app: wireguard
+  ports:
+    - port: 5432
+      targetPort: 5432
+      name: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: http2-swarm
+  namespace: wireguard
+spec:
+  selector:
+    app: wireguard
+  ports:
+    - port: 8080
+      targetPort: 8081
+      name: http
+---
+# http3-swarm: maps to WG pod port 8082, which DNAT forwards through
+# the tunnel to Swarm's http3 service (app port 8080, tunnel port 8082)
+apiVersion: v1
+kind: Service
+metadata:
+  name: http3-swarm
+  namespace: wireguard
+spec:
+  selector:
+    app: wireguard
+  ports:
+    - port: 8081
+      targetPort: 8082
+      name: http

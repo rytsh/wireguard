@@ -1,0 +1,64 @@
+# WireGuard - Docker Swarm Side
+# Tunnel peer address: 10.10.0.1
+# Routes traffic to Kubernetes Pod CIDR (10.244.0.0/16) and Service CIDR (10.96.0.0/12)
+#
+# Two overlay networks are used so that services sharing the same port (8080)
+# get different container IPs. DNAT rules use dst_match to distinguish them.
+
+services:
+  wireguard:
+    image: wireguard:test
+    environment:
+      DNAT_RULES: >-
+        wg0:tcp:8080:wireguard-test_http:8080
+        wg0:tcp:8081:wireguard-test_http2:8080
+        wg0:tcp:8082:wireguard-test_http3:8080
+        wg0:tcp:5432:wireguard-test_postgres:5432
+        *:tcp:8080:10.10.0.2:8080:10.0.2.0/24
+        *:tcp:8080:10.10.0.2:8081:10.0.1.0/24
+        *:tcp:8081:10.10.0.2:8082
+        *:tcp:5432:10.10.0.2:5432
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    sysctls:
+      - net.ipv4.ip_forward=1
+      - net.ipv4.conf.all.src_valid_mark=1
+    ports:
+      - target: 51820
+        published: 51820
+        protocol: udp
+        mode: host
+    volumes:
+      - type: bind
+        source: ../config/swarm-wg0.conf
+        target: /etc/wireguard/wg0.conf
+        read_only: true
+    networks:
+      wireguard_net:
+        aliases:
+          - http-kubernetes
+          - http3-kubernetes
+          - postgres-kubernetes
+      wireguard_net2:
+        aliases:
+          - http2-kubernetes
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: any
+        delay: 5s
+
+networks:
+  wireguard_net:
+    driver: overlay
+    attachable: true
+    name: wireguard_net
+  wireguard_net2:
+    driver: overlay
+    attachable: true
+    name: wireguard_net2

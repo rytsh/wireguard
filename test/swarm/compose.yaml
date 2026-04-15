@@ -1,0 +1,78 @@
+# Test apps for Docker Swarm side
+# PostgreSQL + HTTP server (turna) + terminal container
+#
+# Exec into terminal:
+#   docker exec -it $(docker ps -qf "name=wireguard-test_terminal") bash
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: testuser
+      POSTGRES_PASSWORD: testpass
+      POSTGRES_DB: testdb
+    networks:
+      - wireguard_net
+    deploy:
+      restart_policy:
+        condition: any
+
+  http:
+    image: turna:test
+    configs:
+      - source: turna_config
+        target: /turna.yaml
+    networks:
+      - wireguard_net
+    deploy:
+      restart_policy:
+        condition: any
+
+  http2:
+    image: turna:test
+    configs:
+      - source: turna2_config
+        target: /turna.yaml
+    networks:
+      - wireguard_net
+    deploy:
+      restart_policy:
+        condition: any
+
+  http3:
+    image: turna:test
+    configs:
+      - source: turna3_config
+        target: /turna.yaml
+    networks:
+      - wireguard_net
+    deploy:
+      restart_policy:
+        condition: any
+
+  terminal:
+    image: alpine:3.23.3
+    entrypoint: /bin/sh
+    command: -c "apk add --no-cache curl postgresql16-client bash > /dev/null 2>&1 && sleep infinity"
+    networks:
+      - wireguard_net
+      - wireguard_net2
+    deploy:
+      restart_policy:
+        condition: any
+
+configs:
+  turna_config:
+    file: ./turna.yaml
+  turna2_config:
+    file: ./turna2.yaml
+  turna3_config:
+    file: ./turna3.yaml
+
+networks:
+  wireguard_net:
+    name: wireguard_net
+    external: true
+  wireguard_net2:
+    name: wireguard_net2
+    external: true

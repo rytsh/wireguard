@@ -1,0 +1,16 @@
+server:
+  entrypoints:
+    web:
+      address: ":8080"
+  http:
+    middlewares:
+      hello:
+        hello:
+          message: "hello from kubernetes http2"
+    routers:
+      hello:
+        entrypoints:
+          - web
+        path: /*
+        middlewares:
+          - hello
