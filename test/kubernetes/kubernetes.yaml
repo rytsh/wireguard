@@ -280,12 +280,14 @@ spec:
       name: http
 ---
 # Map Swarm service names to the WireGuard pod.
-# The WG pod has DNAT rules that forward these ports through the tunnel
+# The WG pod runs HAProxy rules that forward these ports through the tunnel
 # to the corresponding Swarm services.
 #
-# Usage from K8s pod:
-#   curl http://http-swarm:8080
-#   psql -h postgres-swarm -U testuser -d testdb
+# K8s Services translate caller-facing ports to tunnel ports:
+#   http-swarm:8080     -> WG pod :8080 (tunnel 8080)
+#   http2-swarm:8080    -> WG pod :8081 (tunnel 8081)
+#   http3-swarm:8080    -> WG pod :8082 (tunnel 8082)
+#   postgres-swarm:5432 -> WG pod :5432 (tunnel 5432)
 apiVersion: v1
 kind: Service
 metadata:
@@ -325,8 +327,6 @@ spec:
       targetPort: 8081
       name: http
 ---
-# http3-swarm: maps to WG pod port 8082, which DNAT forwards through
-# the tunnel to Swarm's http3 service (app port 8080, tunnel port 8082)
 apiVersion: v1
 kind: Service
 metadata:
@@ -336,6 +336,6 @@ spec:
   selector:
     app: wireguard
   ports:
-    - port: 8081
+    - port: 8080
       targetPort: 8082
       name: http

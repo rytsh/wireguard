@@ -56,7 +56,6 @@ services:
     command: -c "apk add --no-cache curl postgresql16-client bash > /dev/null 2>&1 && sleep infinity"
     networks:
       - wireguard_net
-      - wireguard_net2
     deploy:
       restart_policy:
         condition: any
@@ -72,7 +71,4 @@ configs:
 networks:
   wireguard_net:
     name: wireguard_net
-    external: true
-  wireguard_net2:
-    name: wireguard_net2
     external: true
